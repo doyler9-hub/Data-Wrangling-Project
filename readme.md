@@ -15,7 +15,7 @@ from plotnine import *
 ###pd.set_option('display.max_rows', None)
 pd.set_option('display.max_columns', None)
 
-owid_data = pd.read_csv('/Users/ryandoyle/Desktop/DataWrangling/owid-energy-data.csv')
+owid_data = pd.read_csv('owid-energy-data.csv')
 
 print(owid_data.head(50))
 
@@ -2755,7 +2755,7 @@ reg.summary()
 | Model:            | OLS              | Adj. R-squared:     | 0.932     |
 | Method:           | Least Squares    | F-statistic:        | 3.499e+04 |
 | Date:             | Thu, 03 Dec 2026 | Prob (F-statistic): | 0.00      |
-| Time:             | 21:43:14         | Log-Likelihood:     | -37886.   |
+| Time:             | 22:01:12         | Log-Likelihood:     | -37886.   |
 | No. Observations: | 5079             | AIC:                | 7.578e+04 |
 | Df Residuals:     | 5076             | BIC:                | 7.580e+04 |
 | Df Model:         | 2                |                     |           |
@@ -2791,7 +2791,7 @@ reg_1.summary()
 | Model:            | OLS              | Adj. R-squared:     | 0.867     |
 | Method:           | Least Squares    | F-statistic:        | 1.652e+04 |
 | Date:             | Thu, 03 Dec 2026 | Prob (F-statistic): | 0.00      |
-| Time:             | 21:43:14         | Log-Likelihood:     | -39474.   |
+| Time:             | 22:01:12         | Log-Likelihood:     | -39474.   |
 | No. Observations: | 5062             | AIC:                | 7.895e+04 |
 | Df Residuals:     | 5059             | BIC:                | 7.897e+04 |
 | Df Model:         | 2                |                     |           |

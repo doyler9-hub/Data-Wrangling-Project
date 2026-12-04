@@ -22,7 +22,7 @@ from plotnine import *
 ###pd.set_option('display.max_rows', None)
 pd.set_option('display.max_columns', None)
 
-owid_data = pd.read_csv('/Users/ryandoyle/Desktop/DataWrangling/owid-energy-data.csv')
+owid_data = pd.read_csv('owid-energy-data.csv')
 
 print(owid_data.head(50))
 
