@@ -1,4 +1,4 @@
-# Energy Use Per Capita
+# Energy Use By Country
 Ryan Doyle
 
 ## Importing the Data
