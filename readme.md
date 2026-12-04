@@ -2569,8 +2569,6 @@ for the countries in the project.
 
 ### Remove any columns that are extra in the dataset or that I wont be using
 
-## Is this possible to do all at once?
-
 ``` python
 ### I want to create a smaller window so that we have more informaiton for teh enenrgy usage. 90-20 has less NA values to pick from.
 data_window = owid_data[(owid_data["year"] >= 1990) & (owid_data["year"] <= 2020)]
