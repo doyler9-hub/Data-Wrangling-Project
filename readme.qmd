@@ -1,0 +1,246 @@
+---
+title: "Energy Use Per Capita"
+author: "Ryan Doyle"
+format: gfm
+execute: 
+    warning: false
+    message: false
+    error: false
+jupyter: python3
+---
+
+## Importing the Data
+```{python}
+import pandas as pd
+import datetime as dt
+import seaborn as sns
+import matplotlib.pyplot as plt
+import statsmodels.api as sm
+import sklearn as sk
+from plotnine import *
+
+###pd.set_option('display.max_rows', None)
+pd.set_option('display.max_columns', None)
+
+owid_data = pd.read_csv('/Users/ryandoyle/Desktop/DataWrangling/owid-energy-data.csv')
+
+print(owid_data.head(50))
+
+print(owid_data.shape)
+
+owid_data.describe()
+
+```
+
+## Clean the Data
+
+```{python}
+owid_data.shape
+
+owid_data['iso_code'].isna().head(100)
+
+owid_data = owid_data[(owid_data["iso_code"].notna()) & (owid_data["gdp"].notna())]
+
+owid_data['gdp'].describe()
+
+### This makes the gdp column more readable 
+owid_data["gdp_billions"] = owid_data["gdp"]/1000000000
+
+owid_data["gdp_billions"].describe()
+
+owid_data.columns
+
+### I want to group the individual countries to see if their growth is correlated to specific energy use
+
+owid_data["country"].dtype
+owid_data["year"].dtype
+
+sorted_owid = owid_data.sort_values(["country", "year"]).groupby("country")
+
+owid_data = owid_data.sort_values(["country", "year"])
+
+owid_data["gdp_growth"] = sorted_owid["gdp"].pct_change()
+
+sorted_owid.head(2)
+
+```
+
+I want to remove any observations where the country code is blank and where GDP is blank. Per the codebook those represent other organizations or sometimes continents. I also removed any rows that do not have a gdp value because I want to see how energy use changes a country's GDP. I will have to make a copy of this file once I narrow down the scope of the project, but cleaning up that part of the data was my first objective. I also created a category to see how GDP growth changed in a percentage. That column is interesting to me because there are 31 years for the countries in the project.
+
+### Remove any columns that are extra in the dataset or that I wont be using
+## Is this possible to do all at once?
+```{python}
+### I want to create a smaller window so that we have more informaiton for teh enenrgy usage. 90-20 has less NA values to pick from.
+data_window = owid_data[(owid_data["year"] >= 1990) & (owid_data["year"] <= 2020)]
+
+data_window['energy_per_gdp']
+
+data_window = data_window.fillna(0)
+
+data_window = data_window.drop(columns=data_window.filter(like="change_pct").columns)
+
+data_window = data_window.drop(columns=owid_data.filter(like="energy_per_capita").columns)
+
+data_window = data_window.drop(columns=owid_data.filter(like="cons_per_capita").columns)
+
+data_window = data_window.drop(columns=owid_data.filter(like="elec_per_capita").columns)
+
+data_window = data_window.drop(columns=owid_data.filter(like="share").columns)
+
+data_window = data_window.drop(columns=owid_data.filter(like = "_change_twh"))
+
+data_window.head(30)
+```
+
+In this code cell I removed any columns that I wasn't going to use simply to make the computing faster. Removing those columns made the outputs much easier to read. I removed many columns that related to the level per capita or the percent of the total energy use.
+
+
+I also created a new dataframe with the window specified to be between 1990 and 2020. I picked that window based on the availability of data in the dataset. The time periods represented in the data were generally from 1950, however the data reported was spotty at best that far back. However, starting in 1990, there was a major improvement in the data quantity. By specifying that window I was able to glean more from each of the countries. Lastly I would note that I decided to fill any NaN values with a 0 to simplify calculations. If a country did not have any values for the time period, I treated that as having zero usage.
+ 
+
+### Create variables for whether or not an energy type is used
+
+```{python}
+data_window["mavg"] = data_window["gdp_growth"].rolling(window = 31).mean()
+
+data_window["green_score"] = (data_window["renewables_consumption"] / data_window["primary_energy_consumption"])
+
+data_window["green_score"]
+
+data_window["solar_dummy"] = (data_window["solar_electricity"] > 0).astype(int)
+
+data_window["wind_dummy"] = (data_window["wind_electricity"] > 0).astype(int)
+
+data_window["renewables_dummy"] = (data_window["renewables_electricity"] > 0).astype(int)
+
+data_window["nuclear_dummy"] = (data_window["nuclear_electricity"] > 0).astype(int)
+
+data_window["hydro_dummy"] = (data_window["hydro_electricity"] > 0).astype(int)
+
+data_window["gas_dummy"] = (data_window["gas_electricity"] > 0).astype(int)
+
+data_window["fossil_dummy"] = (data_window["fossil_electricity"] > 0).astype(int)
+
+data_window["coal_dummy"] = (data_window["coal_electricity"] > 0).astype(int)
+
+data_window["biofuel_dummy"] = (data_window["biofuel_electricity"] > 0).astype(int)
+
+data_window["energy_mix"] = data_window["biofuel_dummy"] +data_window["coal_dummy"] + data_window["fossil_dummy"] + data_window["hydro_dummy"] + data_window["nuclear_dummy"] + data_window["gas_dummy"] + data_window["renewables_dummy"] + data_window["wind_dummy"] + data_window["solar_dummy"]
+
+```
+
+In this code cell I added several binary columns to the dataframe because I wanted to create the variable "energy_mix." By creating that variable, we are able to look at how many energy types a country has used over the years. My intuition  led me to say that recently, a country's energy_mix value would likely have increased because of the emphasis on renewables and sustainable practices.
+
+
+I also created a "renewables_dummy" which takes the total amount of renewable consumption from the total consumption in a country. The variable is shown as a percentage and it should be noted that several of the values are "0." This could be because there are no renewables represented in the dataset, but it could also be because countries did not report any of their renewable use.
+
+
+
+```{python}
+group_data = data_window.sort_values(["country", "year"]).groupby("country")
+group_data.head(2)
+
+```
+
+In this code chunk, I created a grouping of the countries. I wanted to create this because there are 31 years in the dataset for the countries and I wanted to analyze each of the countries compared to themselves rather than each other. 
+
+### Create a regression that is just renewables vs fossil 
+
+```{python}
+reg = sm.formula.ols('gdp_billions ~ fossil_electricity + renewables_electricity', data = data_window).fit()
+
+reg.summary()
+```
+
+```{python}
+reg_1 = sm.formula.ols('gdp_billions ~ green_score + oil_consumption', data = data_window).fit()
+
+reg_1.summary()
+```
+
+Above are two basic regressions. Both of them are scoped to test the magnitude to which gdp is a function of green vs oil or other fossil fuels. The regressions are very similar, however gdp billions sees a bigger jump per unit increase in green_score than the other three variables.
+
+### Create a graph of GDP and energy mix
+
+```{python}
+sns.scatterplot(data=data_window, x="gdp_billions", y="energy_mix", hue="country", legend = False)
+plt.title("GDP as A Function of Renewables Consumption")
+plt.xlabel("GDP in Billions")
+plt.ylabel("Energy Mix")
+```
+
+This is a graph to show the total amount of GDP by energy mix. I did not include the countries in the legend because it made the graph very difficult to read, however it is interesting to see that the countries who have incorporated more types of energy in their yearly use see an increase in their GDP. This is worth noting because more developed countries will likely have more energy types, so I wanted to look at the number of countries rather. There are significantly more countries that have adopted renewable energy sources than those who have not, and there appears to be a connection with those countries and a higher GDP.
+
+
+Originally I tried to remove the legend by leaving it out of the graph, but it was automatically included. The Seaborn manual had a code to remove the legend entirely, which is why I added "legend = False" to the end of the plot code.
+
+
+### Create a graph
+
+```{python}
+sns.scatterplot(data=data_window, x="year", y="green_score", hue="country", legend = False)
+plt.title("Green Score By Year")
+plt.xlabel("Year")
+plt.ylabel("Green Score")
+```
+
+This is a graph where we can observe a country's green score over time. Similar to my earlier intuition I would expect the scores to increase over time, which they seem to do just slightly. We do not observe a strong shift in the plotted data, however the variation appears to be much higher at the end of the window than it did at the beginning.
+
+## Run a regression to see how renewable energy types and gas/oil affect gdp
+
+```{python}
+i = data_window['country'].unique()[4]
+
+ols_reg = sm.formula.ols(
+    'gdp_billions ~ green_score + oil_consumption', 
+    data = data_window[data_window['country'] == i]
+).fit()
+
+ols_reg.summary()
+
+reg_summary = ols_reg.summary()
+```
+
+These regressions should be interpreted in terms of a country's GDP in Billions (represented by the gdp_billions column). In the case above, Angola is represented. We interpret the regression results to mean that per one unit increase in oil consumption, we expect a $3.0764 billion increase in the country's GDP. Angola is an interesting case study however because their GDP is expected to increase by $1874 per one unit increase in green energy consumption.
+
+```{python}
+coefficient_list = []
+
+for i in data_window['country'].unique():
+    ols_reg = sm.formula.ols(
+        'gdp_billions ~ green_score + oil_consumption', 
+        data = data_window[data_window['country'] == i]
+    ).fit()
+    
+    output = pd.DataFrame({
+        'country': [i],
+        'green_score': [ols_reg.params['green_score']], 
+        'oil_consumption': [ols_reg.params['oil_consumption']], 
+        'r_squared': [ols_reg.rsquared]
+    })
+
+    coefficient_list.append(output)
+```
+
+```{python}
+coefficient_list = pd.concat(coefficient_list)
+coefficient_list.head()
+```
+
+This is a concatonation of the above for loop results. From this we can see each countries green score and oil consumption score along with the R-squared value. All of these scores are indicative of how much of each countries energy is sourced by renewable variables vs oil consumption. The new dataframe, coefficient_list, only has a few columns but it begins to answer the question of how energy types effect a countries GDP. We are able to compare the green score and oil consumption for the country in a point in time, along with the R-squared value. There are also several instances where one of the coefficients is zero. That is either because the dataset did not report any values or becuase there was no usage. 
+
+One caveat that I would note for the work described above is that the sample sizes will vary and there is going to be multicollinearity in any models that have oil, fossil fuels or natural gas included becaseu they are derived from the same source. The same should be noted for any calculations with any calculations that contain hydro, wind, solar or other renewable sources. 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
